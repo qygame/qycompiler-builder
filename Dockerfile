@@ -82,6 +82,32 @@ RUN cp /llvm/bin/lldb $LLVM_STAGE_DIR/bin
 RUN cp /llvm/bin/lldb-server $LLVM_STAGE_DIR/bin
 RUN find /llvm -name "liblldb.so*" -exec cp -P {} $LLVM_STAGE_DIR/lib \;
 
+# clang++.cfg
+RUN cat > $LLVM_STAGE_DIR/bin/clang++.cfg <<'EOF'
+# C++ standard library
+-std=c++23
+-stdlib=libc++
+
+# Linker
+-fuse-ld=lld
+
+# Compiler runtime
+-rtlib=compiler-rt
+
+# Additional runtime libraries
+$-lc++abi
+$-lunwind
+EOF
+
+# clang.cfg
+RUN cat > $LLVM_STAGE_DIR/bin/clang.cfg <<'EOF'
+# Linker
+-fuse-ld=lld
+
+# Compiler runtime
+-rtlib=compiler-rt
+EOF
+
 # ---------- 第二阶段：构建最小C++编译环境 ----------
 FROM debian:12 AS builder-basic
 
@@ -105,10 +131,6 @@ RUN apt-get update > /dev/null && \
     git config --global advice.detachedHead false && \
     # install libpq-dev
     apt-get install -y --no-install-recommends libpq-dev > /dev/null
-
-# set ENV
-ENV CXXFLAGS="-stdlib=libc++"
-ENV LDFLAGS="-fuse-ld=lld -lc++abi -rtlib=compiler-rt -lunwind"
 
 
 # ---------- 第三阶段：构建编译环境 ----------
